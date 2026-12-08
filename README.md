@@ -4,7 +4,7 @@ Filipi Emanuel Pinto Teixeira - ADS UFCA
 
 ## Objetivo
 
-API em Flask para o gerenciamento de chamados de TI. Nesta etapa, a API permite cadastrar, listar e consultar chamados por identificador. Os dados ficam armazenados **em memória** (não há banco de dados), então são perdidos quando o servidor é reiniciado.
+API em Flask para o gerenciamento de chamados de TI. A API permite cadastrar, listar, consultar, atualizar e excluir chamados, com documentação interativa feita com Flasgger (Swagger 2.0). Os dados ficam armazenados **em memória** (não há banco de dados), então são perdidos quando o servidor é reiniciado.
 
 ## Instalação das dependências
 
@@ -22,14 +22,29 @@ uv run flask --app app run
 
 A aplicação ficará disponível em `http://127.0.0.1:5000`.
 
+## Documentação da API
+
+Com o servidor em execução:
+
+| Recurso | Endereço |
+|---------|----------|
+| Swagger UI | `http://127.0.0.1:5000/apidocs/` |
+| Especificação JSON | `http://127.0.0.1:5000/apispec_1.json` |
+
+No GitHub Codespaces, abra a porta `5000` pela aba **Ports** e acrescente `/apidocs/` ao final do endereço.
+
+Os resultados dos testes manuais estão em [TESTES.md](TESTES.md).
+
 ## Endpoints
 
-| Método | Rota             | Descrição                         | Sucesso | Erro |
-|--------|------------------|-----------------------------------|---------|------|
-| GET    | `/`              | Rota inicial da API               | 200     | -    |
-| POST   | `/chamados`      | Cadastra um novo chamado          | 201     | -    |
-| GET    | `/chamados`      | Lista todos os chamados           | 200     | -    |
-| GET    | `/chamados/{id}` | Consulta um chamado pelo id       | 200     | 404  |
+| Método | Rota             | Descrição                   | Sucesso | Erro |
+|--------|------------------|-----------------------------|---------|------|
+| GET    | `/`              | Rota inicial da API         | 200     | -    |
+| POST   | `/chamados`      | Cadastra um novo chamado    | 201     | -    |
+| GET    | `/chamados`      | Lista todos os chamados     | 200     | -    |
+| GET    | `/chamados/{id}` | Consulta um chamado pelo id | 200     | 404  |
+| PUT    | `/chamados/{id}` | Atualiza um chamado         | 200     | 404  |
+| DELETE | `/chamados/{id}` | Exclui um chamado           | 204     | 404  |
 
 ### GET /
 
@@ -105,7 +120,35 @@ Quando o identificador não existe, retorna status `404` e:
 }
 ```
 
+### PUT /chamados/{id}
+
+Atualiza os campos `titulo`, `descricao`, `solicitante`, `status` e `prioridade`, preservando o `id`. Retorna status `200` e o chamado atualizado.
+
+```bash
+curl -X PUT http://127.0.0.1:5000/chamados/1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titulo": "Impressora reconectada",
+    "descricao": "Cabo de rede substituído, aguardando confirmação.",
+    "solicitante": "Ana",
+    "status": "em andamento",
+    "prioridade": "baixa"
+  }'
+```
+
+Quando o identificador não existe, retorna status `404` e nenhum chamado é criado.
+
+### DELETE /chamados/{id}
+
+Remove o chamado e retorna status `204`, sem corpo.
+
+```bash
+curl -i -X DELETE http://127.0.0.1:5000/chamados/1
+```
+
+Quando o identificador não existe, retorna status `404` e a mensagem `Chamado não encontrado`.
+
 ## Observações
 
-- Todas as respostas são em JSON (`Content-Type: application/json`).
-- Atualização, exclusão, filtros e validação completa de entradas não fazem parte desta etapa.
+- As respostas da API são em JSON, exceto o `204` da exclusão, que não tem corpo.
+- Validação completa das entradas, filtros e banco de dados não fazem parte desta etapa.
