@@ -1,30 +1,39 @@
-# Testes manuais do CRUD
+# Testes manuais da persistência em SQLite
 
-Roteiro executado em 07/12/2026 pela Swagger UI (`/apidocs/`), usando **Try it out** e **Execute**, com os cliques automatizados por um script (Playwright). O servidor foi recém-iniciado e o código não foi alterado durante a sequência.
+Roteiro executado em 18/12/2026 pela Swagger UI (`/apidocs/`), usando **Try it out** e **Execute**, com os cliques automatizados por um script (Playwright). Entre as etapas o servidor foi parado e iniciado de novo (`uv run flask --app app run`), e o conteúdo de `instance/chamados.db` foi conferido direto no arquivo. A exceção é o JSON quebrado do passo 11, que a Swagger UI não envia e foi testado com `curl`. O banco foi apagado antes de começar.
+
+Os IDs abaixo foram os retornados pela API nesta execução.
 
 ## Resumo
 
 | Passo | Operação | Resultado esperado | Status observado | Situação |
 |---|---|---|---|---|
-| 1 | Listar sem registros | `200` e array vazio. | 200 | Sucesso |
-| 2 | Cadastrar dois chamados diferentes | `201` em ambos, com IDs distintos e status inicial `aberto`. | 201, 201 | Sucesso |
-| 3 | Listar os chamados | Os dois registros cadastrados. | 200 | Sucesso |
-| 4 | Consultar cada chamado pelo ID | `200` e os dados correspondentes. | 200, 200 | Sucesso |
-| 5 | Atualizar o primeiro chamado | `200`, mesmo ID e campos atualizados. | 200 | Sucesso |
-| 6 | Consultar os dois chamados novamente | Primeiro atualizado e segundo preservado. | 200, 200 | Sucesso |
-| 7 | Excluir o primeiro chamado | `204`, sem corpo. | 204 | Sucesso |
-| 8 | Consultar o chamado excluído | `404` e mensagem JSON informando que não foi encontrado. | 404 | Sucesso |
-| 9 | Listar novamente | Apenas o segundo chamado. | 200 | Sucesso |
-| 10 | Atualizar e excluir um ID inexistente | `404` em ambas as operações, sem alterar os registros existentes. | 404, 404 (listagem: 200) | Sucesso |
+| 1 | Banco novo: listar sem registros | `200` e `[]`. | 200 | Sucesso |
+| 2 | Cadastrar dois chamados | `201` em ambos, IDs distintos e status `aberto`. | 201, 201 | Sucesso |
+| 3 | Listar os chamados | Os dois chamados cadastrados. | 200 | Sucesso |
+| 4 | Consultar cada chamado pelo ID | `200` e os dados de cada chamado. | 200, 200 | Sucesso |
+| 5 | Reiniciar a API e consultar o cadastro | Os dois chamados continuam existindo. | 200, 200 | Sucesso |
+| 6 | Atualizar o primeiro chamado | `200`, mesmo ID e campos atualizados. | 200 | Sucesso |
+| 7 | Reiniciar a API e consultar a atualização | Primeiro chamado atualizado e segundo inalterado. | 200, 200 | Sucesso |
+| 8 | Excluir o primeiro chamado | `204`, sem corpo. | 204 | Sucesso |
+| 9 | Reiniciar a API e consultar o chamado excluído | `404` para o excluído; a listagem só com o segundo. | 404, 200 | Sucesso |
+| 10 | Atualizar e excluir um ID inexistente | `404` em ambas, sem alterar os registros. | 404, 404 (listagem: 200) | Sucesso |
+| 11 | Validação de entrada | `400` com mensagem JSON e nada gravado. | 400, 400, 400 (listagem: 200) | Sucesso |
+| 12 | Novo cadastro depois da exclusão | Novo ID, sem reaproveitar os já usados (`1` e `2`). | 201 | Sucesso |
+| 13 | Texto malicioso no cadastro (injeção de SQL) | Gravado como texto comum; a tabela continua existindo. | 201, 200 | Sucesso |
+
+## Inicialização repetida do banco
+
+Com a API parada e dados gravados, rodou-se `uv run flask --app app init-db`. Os registros continuaram idênticos, porque o `schema.sql` usa `CREATE TABLE IF NOT EXISTS`. **Sucesso.**
 
 ## Detalhes de cada cenário
 
-### 1. Listar sem registros
+### 1. Banco novo: listar sem registros
 
 - **Operação executada:** `GET /chamados`
-- **Resultado esperado:** `200` e array vazio.
+- **Resultado esperado:** `200` e `[]`.
 - **Status observado:** 200
-- **Resultado observado:** `200` com `[]`.
+- **Resultado observado:** `200` com `[]`. O banco `instance/chamados.db` foi criado na inicialização, vazio.
 - **Situação:** Sucesso
 
 `GET /chamados` → **200**
@@ -35,12 +44,12 @@ Resposta:
 []
 ```
 
-### 2. Cadastrar dois chamados diferentes
+### 2. Cadastrar dois chamados
 
 - **Operação executada:** `POST /chamados`, `POST /chamados`
-- **Resultado esperado:** `201` em ambos, com IDs distintos e status inicial `aberto`.
+- **Resultado esperado:** `201` em ambos, IDs distintos e status `aberto`.
 - **Status observado:** 201, 201
-- **Resultado observado:** `201` em ambos, IDs `1` e `2`, status `aberto`.
+- **Resultado observado:** `201` em ambos, IDs `1` e `2` e status `aberto`.
 - **Situação:** Sucesso
 
 `POST /chamados` → **201**
@@ -98,9 +107,9 @@ Resposta:
 ### 3. Listar os chamados
 
 - **Operação executada:** `GET /chamados`
-- **Resultado esperado:** Os dois registros cadastrados.
+- **Resultado esperado:** Os dois chamados cadastrados.
 - **Status observado:** 200
-- **Resultado observado:** `200` com os chamados `1` e `2`.
+- **Resultado observado:** `200` com os dois chamados.
 - **Situação:** Sucesso
 
 `GET /chamados` → **200**
@@ -131,9 +140,9 @@ Resposta:
 ### 4. Consultar cada chamado pelo ID
 
 - **Operação executada:** `GET /chamados/1`, `GET /chamados/2`
-- **Resultado esperado:** `200` e os dados correspondentes.
+- **Resultado esperado:** `200` e os dados de cada chamado.
 - **Status observado:** 200, 200
-- **Resultado observado:** `200` nas duas consultas, com os dados de cada chamado.
+- **Resultado observado:** `200` nas duas consultas, com os dados corretos.
 - **Situação:** Sucesso
 
 `GET /chamados/1` → **200**
@@ -166,12 +175,60 @@ Resposta:
 }
 ```
 
-### 5. Atualizar o primeiro chamado
+### 5. Reiniciar a API e consultar o cadastro
+
+- **Operação executada:** `GET /chamados`, `GET /chamados/1`
+- **Resultado esperado:** Os dois chamados continuam existindo.
+- **Status observado:** 200, 200
+- **Resultado observado:** Após parar e iniciar o servidor, a listagem e a consulta por ID retornaram os dados cadastrados. Conferido também no arquivo do banco.
+- **Situação:** Sucesso
+
+`GET /chamados` → **200**
+
+Resposta:
+
+```json
+[
+  {
+    "descricao": "A impressora do laboratório não aparece na rede.",
+    "id": 1,
+    "prioridade": "media",
+    "solicitante": "Ana",
+    "status": "aberto",
+    "titulo": "Impressora sem conexão"
+  },
+  {
+    "descricao": "O computador da secretaria não dá sinal de energia.",
+    "id": 2,
+    "prioridade": "alta",
+    "solicitante": "Bruno",
+    "status": "aberto",
+    "titulo": "Computador não liga"
+  }
+]
+```
+
+`GET /chamados/1` → **200**
+
+Resposta:
+
+```json
+{
+  "descricao": "A impressora do laboratório não aparece na rede.",
+  "id": 1,
+  "prioridade": "media",
+  "solicitante": "Ana",
+  "status": "aberto",
+  "titulo": "Impressora sem conexão"
+}
+```
+
+### 6. Atualizar o primeiro chamado
 
 - **Operação executada:** `PUT /chamados/1`
 - **Resultado esperado:** `200`, mesmo ID e campos atualizados.
 - **Status observado:** 200
-- **Resultado observado:** `200`, ID `1` preservado e os cinco campos atualizados.
+- **Resultado observado:** `200`, ID preservado e os cinco campos atualizados.
 - **Situação:** Sucesso
 
 `PUT /chamados/1` → **200**
@@ -201,12 +258,12 @@ Resposta:
 }
 ```
 
-### 6. Consultar os dois chamados novamente
+### 7. Reiniciar a API e consultar a atualização
 
 - **Operação executada:** `GET /chamados/1`, `GET /chamados/2`
-- **Resultado esperado:** Primeiro atualizado e segundo preservado.
+- **Resultado esperado:** Primeiro chamado atualizado e segundo inalterado.
 - **Status observado:** 200, 200
-- **Resultado observado:** `200` nas duas; o `1` aparece atualizado e o `2` sem alterações.
+- **Resultado observado:** Após novo reinício, o primeiro continuou atualizado (`em andamento`) e o segundo ficou sem alterações.
 - **Situação:** Sucesso
 
 `GET /chamados/1` → **200**
@@ -239,7 +296,7 @@ Resposta:
 }
 ```
 
-### 7. Excluir o primeiro chamado
+### 8. Excluir o primeiro chamado
 
 - **Operação executada:** `DELETE /chamados/1`
 - **Resultado esperado:** `204`, sem corpo.
@@ -251,12 +308,12 @@ Resposta:
 
 Resposta sem corpo.
 
-### 8. Consultar o chamado excluído
+### 9. Reiniciar a API e consultar o chamado excluído
 
-- **Operação executada:** `GET /chamados/1`
-- **Resultado esperado:** `404` e mensagem JSON informando que não foi encontrado.
-- **Status observado:** 404
-- **Resultado observado:** `404` com a mensagem `Chamado não encontrado`.
+- **Operação executada:** `GET /chamados/1`, `GET /chamados`
+- **Resultado esperado:** `404` para o excluído; a listagem só com o segundo.
+- **Status observado:** 404, 200
+- **Resultado observado:** Após o terceiro reinício, o chamado excluído retornou `404` com mensagem JSON e a listagem trouxe só o segundo.
 - **Situação:** Sucesso
 
 `GET /chamados/1` → **404**
@@ -268,14 +325,6 @@ Resposta:
   "mensagem": "Chamado não encontrado"
 }
 ```
-
-### 9. Listar novamente
-
-- **Operação executada:** `GET /chamados`
-- **Resultado esperado:** Apenas o segundo chamado.
-- **Status observado:** 200
-- **Resultado observado:** `200` apenas com o chamado `2`.
-- **Situação:** Sucesso
 
 `GET /chamados` → **200**
 
@@ -297,9 +346,9 @@ Resposta:
 ### 10. Atualizar e excluir um ID inexistente
 
 - **Operação executada:** `PUT /chamados/9999`, `DELETE /chamados/9999`, `GET /chamados`
-- **Resultado esperado:** `404` em ambas as operações, sem alterar os registros existentes.
+- **Resultado esperado:** `404` em ambas, sem alterar os registros.
 - **Status observado:** 404, 404 (listagem: 200)
-- **Resultado observado:** `404` no `PUT` e no `DELETE`; a listagem seguinte continuou só com o chamado `2`, inalterado.
+- **Resultado observado:** `404` no `PUT` e no `DELETE`; a listagem seguinte permaneceu igual.
 - **Situação:** Sucesso
 
 `PUT /chamados/9999` → **404**
@@ -351,13 +400,184 @@ Resposta:
 ]
 ```
 
+### 11. Validação de entrada
+
+- **Operação executada:** `POST /chamados`, `POST /chamados`, `PUT /chamados/2`, `GET /chamados`
+- **Resultado esperado:** `400` com mensagem JSON e nada gravado.
+- **Status observado:** 400, 400, 400 (listagem: 200)
+- **Resultado observado:** `POST` sem campos, `POST` com JSON quebrado e `PUT` incompleto retornaram `400`. A listagem não mudou.
+- **Situação:** Sucesso
+
+`POST /chamados` → **400**
+
+JSON enviado:
+
+```json
+{
+  "titulo": "Sem campos"
+}
+```
+
+Resposta:
+
+```json
+{
+  "mensagem": "Campos obrigatórios ausentes ou inválidos (texto não vazio): descricao, solicitante, prioridade"
+}
+```
+
+`POST /chamados` → **400**
+
+JSON enviado:
+
+```
+{json quebrado (via curl)
+```
+
+Resposta:
+
+```json
+{
+  "mensagem": "O corpo da requisição deve ser um objeto JSON"
+}
+```
+
+`PUT /chamados/2` → **400**
+
+JSON enviado:
+
+```json
+{
+  "titulo": "x"
+}
+```
+
+Resposta:
+
+```json
+{
+  "mensagem": "Campos obrigatórios ausentes ou inválidos (texto não vazio): descricao, solicitante, status, prioridade"
+}
+```
+
+`GET /chamados` → **200**
+
+Resposta:
+
+```json
+[
+  {
+    "descricao": "O computador da secretaria não dá sinal de energia.",
+    "id": 2,
+    "prioridade": "alta",
+    "solicitante": "Bruno",
+    "status": "aberto",
+    "titulo": "Computador não liga"
+  }
+]
+```
+
+### 12. Novo cadastro depois da exclusão
+
+- **Operação executada:** `POST /chamados`
+- **Resultado esperado:** Novo ID, sem reaproveitar os já usados (`1` e `2`).
+- **Status observado:** 201
+- **Resultado observado:** `201` com ID `3`, maior que os anteriores (`AUTOINCREMENT`).
+- **Situação:** Sucesso
+
+`POST /chamados` → **201**
+
+JSON enviado:
+
+```json
+{
+  "titulo": "Mouse com defeito",
+  "descricao": "Cursor travando.",
+  "solicitante": "Carla",
+  "prioridade": "baixa"
+}
+```
+
+Resposta:
+
+```json
+{
+  "descricao": "Cursor travando.",
+  "id": 3,
+  "prioridade": "baixa",
+  "solicitante": "Carla",
+  "status": "aberto",
+  "titulo": "Mouse com defeito"
+}
+```
+
+### 13. Texto malicioso no cadastro (injeção de SQL)
+
+- **Operação executada:** `POST /chamados`, `GET /chamados`
+- **Resultado esperado:** Gravado como texto comum; a tabela continua existindo.
+- **Status observado:** 201, 200
+- **Resultado observado:** O título `x'); DROP TABLE chamados;--` foi gravado como texto e a listagem seguinte funcionou. O SQL é parametrizado.
+- **Situação:** Sucesso
+
+`POST /chamados` → **201**
+
+JSON enviado:
+
+```json
+{
+  "titulo": "x'); DROP TABLE chamados;--",
+  "descricao": "d",
+  "solicitante": "s",
+  "prioridade": "p"
+}
+```
+
+Resposta:
+
+```json
+{
+  "descricao": "d",
+  "id": 4,
+  "prioridade": "p",
+  "solicitante": "s",
+  "status": "aberto",
+  "titulo": "x'); DROP TABLE chamados;--"
+}
+```
+
+`GET /chamados` → **200**
+
+Resposta:
+
+```json
+[
+  {
+    "descricao": "O computador da secretaria não dá sinal de energia.",
+    "id": 2,
+    "prioridade": "alta",
+    "solicitante": "Bruno",
+    "status": "aberto",
+    "titulo": "Computador não liga"
+  },
+  {
+    "descricao": "Cursor travando.",
+    "id": 3,
+    "prioridade": "baixa",
+    "solicitante": "Carla",
+    "status": "aberto",
+    "titulo": "Mouse com defeito"
+  },
+  {
+    "descricao": "d",
+    "id": 4,
+    "prioridade": "p",
+    "solicitante": "s",
+    "status": "aberto",
+    "titulo": "x'); DROP TABLE chamados;--"
+  }
+]
+```
+
 ## Falhas encontradas e correções
 
-Antes do roteiro, o código da tag `semana-02` foi executado e apresentou as falhas abaixo. Todas foram corrigidas, e os resultados acima são da execução com o código corrigido.
-
-| Falha observada | Causa | Correção |
-|---|---|---|
-| `POST /chamados` retornava `404` | As rotas estavam como `/chamado`, no singular | Rotas renomeadas para `/chamados` |
-| `POST /chamado` retornava `500` (`NameError`) | `proximo_id` e a lista de chamados não eram inicializados | Criadas as variáveis `chamados = []` e `proximo_id = 1` |
-| `GET /chamado/1` retornava `500` (`UnboundLocalError`) | A variável do laço tinha o mesmo nome da coleção | Coleção renomeada para `chamados` e busca movida para `buscar_chamado` |
-| Cadastro responderia `200`, com o chamado dentro de outro objeto e sem `status` | Retorno diferente do especificado | `POST` retorna `201` com o próprio chamado e `status` igual a `aberto` |
+Nenhuma falha na execução final. Durante a preparação, só um ajuste no roteiro: a Swagger UI não envia JSON com sintaxe quebrada, então esse caso foi feito com `curl`.
